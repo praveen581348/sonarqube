@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sonarqube
+  namespace: sonarqube
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sonarqube
+  template:
+    metadata:
+      labels:
+        app: sonarqube
+    spec:
+      containers:
+        - name: sonarqube
+          image: sonarqube:latest
+          ports:
+            - containerPort: 9000
+          env:
+            # CRITICAL: Connection string uses the internal K8s DNS to PostgreSQL
+            - name: SONAR_JDBC_URL
+              value: "jdbc:postgresql://postgres:5432/sonarqube"
+            - name: SONAR_JDBC_USERNAME
+              value: "sonar"
+            - name: SONAR_JDBC_PASSWORD
+              value: "sonarpass"
+            
+            # --- CRITICAL FIX for WSL/KIND NETWORKING ---
+            # Forces the web server to bind to all interfaces (0.0.0.0) 
+            # to accept forwarded traffic from the NodePort service.
+            - name: SONAR_WEB_HOST
+              value: "0.0.0.0" 
+            # ---------------------------------------------
+            
+          volumeMounts:
+            - name: sonarqube-data
+              mountPath: /opt/sonarqube/data
+            - name: sonarqube-conf
+              mountPath: /opt/sonarqube/conf
+            - name: sonarqube-extensions
+              mountPath: /opt/sonarqube/extensions
+      volumes:
+        - name: sonarqube-data
+          emptyDir: {}
+        - name: sonarqube-conf
+          emptyDir: {}
+        - name: sonarqube-extensions
+          emptyDir: {}
